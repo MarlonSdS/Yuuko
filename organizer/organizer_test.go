@@ -2,12 +2,19 @@ package organizer
 
 import (
 	"errors"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// loggerSilencioso cria um logger que descarta as mensagens durante os testes.
+func loggerSilencioso() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
 
 // escrever cria um arquivo (e as pastas necessárias) com o conteúdo dado.
 func escrever(t *testing.T, caminho, conteudo string) {
@@ -96,7 +103,7 @@ func TestClassificar(t *testing.T) {
 				esperado[i] = m
 			}
 
-			got, err := Classificar(dir, regras)
+			got, err := Classificar(dir, regras, loggerSilencioso())
 			if err != nil {
 				t.Fatalf("erro inesperado: %v", err)
 			}
@@ -110,7 +117,7 @@ func TestClassificar(t *testing.T) {
 func TestClassificarPastaInexistente(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nao-existe")
 
-	_, err := Classificar(dir, PegarRegras())
+	_, err := Classificar(dir, PegarRegras(), loggerSilencioso())
 	if err == nil {
 		t.Fatal("esperava erro, obtive nil")
 	}
@@ -266,7 +273,7 @@ func TestMoverArquivos(t *testing.T) {
 				movimentos[i] = m
 			}
 
-			err := MoverArquivos(movimentos)
+			err := MoverArquivos(movimentos, loggerSilencioso())
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("erro = %v, wantErr = %v", err, tt.wantErr)
 			}
