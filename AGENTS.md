@@ -1,5 +1,9 @@
 # Instruções para agentes de IA
 
+## Sobre o projeto
+Yuuko é um software de organização de arquivos. Ao ser executado, ele escaneia a pasta Downloads (ou outra
+pasta, se assim definido) e move seus arquivos para outras pastas a depender de sua extensão.
+
 ## Linguagem e estrutura
 - Projeto feito na linguagem Go
 - Separado em módulos dedicados a cada funcionalidade; a funcionalidade de mover arquivos
