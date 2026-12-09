@@ -22,8 +22,9 @@ O programa cria o arquivo de log, identifica a pasta `Downloads` do usuário atu
 
 ```sh
 go build -o yuuko .
-./yuuko
 ```
+
+Para executar e ver as mensagens do programa, abra um terminal na pasta onde o executável foi gerado e rode `./yuuko`. Não abra o executável com duplo clique: assim, o terminal não será aberto para exibir as mensagens.
 
 Arquivos com extensão não cadastrada, sem extensão ou que sejam diretórios são ignorados. Ao encontrar um erro durante a classificação ou movimentação, o programa registra a falha e encerra com código diferente de zero.
 
