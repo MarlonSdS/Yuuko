@@ -1,0 +1,20 @@
+# O que fazer a seguir
+
+## O que já temos até agora
+O programa é capaz de olhar a pasta de downloads, contar quantos arquivos por extensão há,
+classificar para onde cada um deve ser movido baseado em um array de regras, decidir renomear
+quando necessário, e então mover cada arquivo para a pasta designada nas regras. O programa 
+também gera arquivos de logs a cada execução.
+
+## O que deve ser feito agora
+A ideia agora é implementar um sistema de backups no programa. A função de backups irá cobrir as pastas para onde
+o programa atualmente move arquivos, que são basicamente as pastas padrão de mídia do linux (imagens, vídeos, etc) mais as pastas de Programas e comprimidos. A lista completa de pastas ficará em uma struct no arquivo de regras. Como os backups terão um módulo dedicado, talvez seja interessante separar as regras do módulo organizer e deixá-las em um módulo proprio usado por todo o programa. Os backups serão compressões das pastas em formato zip, usando a máxima compressão possível. Para evitar lentidão a cada execução do programa, os backups não serão feitos em toda execução, mas sim uma vez por semana. Uma vez na primeira execução e então uma checagem de data a cada execução, realizando backups novamente apenas quando houver passado uma semana. Essa função poderá ser desativada, quando chegarmos na parte de fazer o programa aceitar comandos via terminal.
+
+Passo a passo do que devemos fazer agora, o agente de IA pode sugerir alterações se achar que estas não são as melhores abordagens:
+#### Módulo de regras
+- [] remover o regras.go do módulo organizer e colocar num novo módulo de regras que atenderá todo o programa (dê sua opinião sobre isso)
+- [] Adicionar as regras referentes aos backups
+- [] Atualizar o restante do programa par utilizar as regras vindas do módulo regras, não mais do módulo organizer
+#### Módulo de backups
+- [] Criar o módulo de backups com arquivos separando cada tipo de função
+- 

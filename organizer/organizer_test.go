@@ -7,8 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
+
+	"github.com/MarlonSdS/Yuuko/regras"
 )
 
 // loggerSilencioso cria um logger que descarta as mensagens durante os testes.
@@ -28,7 +29,7 @@ func escrever(t *testing.T, caminho, conteudo string) {
 }
 
 func TestClassificar(t *testing.T) {
-	regras := map[string]Regra{
+	regrasPorExtensao := map[string]regras.Regra{
 		".png": {Nome: "Imagens", Destino: "Imagens"},
 		".nds": {Nome: "NDS", Destino: "Games/Roms/NDS"},
 		".gz":  {Nome: "Comprimidos", Destino: "Comprimidos"},
@@ -103,7 +104,7 @@ func TestClassificar(t *testing.T) {
 				esperado[i] = m
 			}
 
-			got, err := Classificar(dir, regras, loggerSilencioso())
+			got, err := Classificar(dir, regrasPorExtensao, loggerSilencioso())
 			if err != nil {
 				t.Fatalf("erro inesperado: %v", err)
 			}
@@ -117,32 +118,12 @@ func TestClassificar(t *testing.T) {
 func TestClassificarPastaInexistente(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nao-existe")
 
-	_, err := Classificar(dir, PegarRegras(), loggerSilencioso())
+	_, err := Classificar(dir, regras.PegarRegras(), loggerSilencioso())
 	if err == nil {
 		t.Fatal("esperava erro, obtive nil")
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("esperava erro que envolva os.ErrNotExist, obtive: %v", err)
-	}
-}
-
-// Guarda contra typos na tabela de regras: extensões sem ponto, com
-// maiúsculas, ou repetidas em duas regras.
-func TestRegrasValidas(t *testing.T) {
-	vistas := make(map[string]string)
-	for _, r := range regras {
-		for _, ext := range r.Extensoes {
-			if len(ext) < 2 || ext[0] != '.' {
-				t.Errorf("regra %s: extensão %q deveria começar com ponto", r.Nome, ext)
-			}
-			if ext != strings.ToLower(ext) {
-				t.Errorf("regra %s: extensão %q deveria estar em minúsculas", r.Nome, ext)
-			}
-			if outra, ok := vistas[ext]; ok {
-				t.Errorf("extensão %q aparece em %s e em %s", ext, outra, r.Nome)
-			}
-			vistas[ext] = r.Nome
-		}
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/MarlonSdS/Yuuko/logging"
 	"github.com/MarlonSdS/Yuuko/organizer"
+	"github.com/MarlonSdS/Yuuko/regras"
 )
 
 func contarPorExtensao(dir string) (map[string]int, error) {
@@ -62,8 +63,8 @@ func run() error {
 	}
 	logger.Info("Contagem de arquivos por extensão", "contagem", c)
 
-	regras := organizer.PegarRegras()
-	movimentos, err := organizer.Classificar(downloads, regras, logger)
+	regrasPorExtensao := regras.PegarRegras()
+	movimentos, err := organizer.Classificar(downloads, regrasPorExtensao, logger)
 	if err != nil {
 		logger.Error("Erro ao classificar arquivos", "erro", err)
 		return fmt.Errorf("classificando arquivos: %w", err)

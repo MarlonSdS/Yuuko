@@ -19,3 +19,6 @@ e gere ao menos um teste para cada funcionalidade nova no módulo.
 - Comente em cada função e struct, sempre em português
 - Sempre avise o desenvolvedor, por texto no chat ou comentários, quando um novo código requerer a instalação
 de novos pacotes via internet
+- Ao realizar tarefas grandes, com alterações em mais de um arquivo, com muitas linhas de código e principalmente,
+com alterações em pontos estruturais do projeto, divida a tarefa em pedaços menores e faça um por vez. Isso é 
+importante para que o programador consiga acompanhar e revisar as alterações.

@@ -6,9 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MarlonSdS/Yuuko/regras"
 )
 
-func Classificar(dir string, regras map[string]Regra, logger *slog.Logger) ([]Movimento, error) {
+// Movimento representa a ação planejada para mover um arquivo.
+type Movimento struct {
+	Nome    string // Nome do arquivo
+	Origem  string // Caminho completo do arquivo de origem
+	Destino string // Diretório de destino relativo à home
+}
+
+func Classificar(dir string, regrasPorExtensao map[string]regras.Regra, logger *slog.Logger) ([]Movimento, error) {
 	entradas, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("lendo pasta %s: %w", dir, err)
@@ -20,7 +29,7 @@ func Classificar(dir string, regras map[string]Regra, logger *slog.Logger) ([]Mo
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(e.Name()))
-		regra, ok := regras[ext]
+		regra, ok := regrasPorExtensao[ext]
 		if !ok {
 			logger.Debug("Arquivo ignorado", "nome", e.Name(), "extensao", ext, "motivo", "extensão não consta nas regras")
 			continue
