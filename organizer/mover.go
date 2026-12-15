@@ -10,6 +10,7 @@ import (
 func MoverArquivos(movimentos []Movimento, logger *slog.Logger) error {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
+		logger.Error("Erro ao localizar o diretório do usuário para movimentar arquivos", "erro", err)
 		return fmt.Errorf("obtendo diretório home: %w", err)
 	}
 

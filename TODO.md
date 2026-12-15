@@ -12,8 +12,9 @@ A ideia agora é implementar um sistema de backups no programa. A função de ba
 Passo a passo do que devemos fazer agora, o agente de IA pode sugerir alterações se achar que estas não são as melhores abordagens:
 #### Módulo de regras
 - [ok] remover o regras.go do módulo organizer e colocar num novo módulo de regras que atenderá todo o programa (dê sua opinião sobre isso)
-- [] Adicionar as regras referentes aos backups
-- [] Atualizar o restante do programa par utilizar as regras vindas do módulo regras, não mais do módulo organizer
+- [ok] Adicionar as regras referentes aos backups
+- [ok] Atualizar o restante do programa par utilizar as regras vindas do módulo regras, não mais do módulo organizer
 #### Módulo de backups
-- [] Criar o módulo de backups com arquivos separando cada tipo de função
-- 
+- [ok] Criar o módulo de backups com arquivos separando cada tipo de função
+- [ok] Criar função que copia todas as pastas listadas nas regras para uma pasta temporária em `regras.PegarCaminhoBackups()/backup-dd-MM-YYYY`
+- [] Comprimir esta pasta em um zip, com a máxima compressão possível

@@ -1,12 +1,14 @@
 package organizer
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MarlonSdS/Yuuko/regras"
@@ -278,5 +280,20 @@ func TestMoverArquivos(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestMoverArquivosRegistraErroDeHome verifica o log quando não é possível localizar a pasta pessoal.
+func TestMoverArquivosRegistraErroDeHome(t *testing.T) {
+	t.Setenv("HOME", "")
+	var saida bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&saida, nil))
+
+	err := MoverArquivos(nil, logger)
+	if err == nil {
+		t.Fatal("esperava erro ao localizar o diretório pessoal")
+	}
+	if !strings.Contains(saida.String(), "Erro ao localizar o diretório do usuário para movimentar arquivos") {
+		t.Errorf("o erro não foi registrado no log: %q", saida.String())
 	}
 }
