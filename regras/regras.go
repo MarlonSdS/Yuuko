@@ -1,6 +1,15 @@
 // Package regras contém as regras de classificação compartilhadas pelo programa.
 package regras
 
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+)
+
+const diretorioBackups = "yuuko/backups"
+
 // Regra representa uma categoria de arquivos e o diretório para onde eles são movidos.
 type Regra struct {
 	Nome      string   `json:"nome"`
@@ -24,6 +33,16 @@ var regras = []Regra{
 	{Nome: "Switch", Extensoes: []string{".nsp", ".xci"}, Destino: "Games/Roms/Switch"},
 }
 
+var foldersToBackup = []string{
+	"Imagens",
+	"Vídeos",
+	"Documentos",
+	"Músicas",
+	"Pictures",
+	"Comprimidos",
+	"Programas",
+}
+
 // PegarRegras retorna as regras em um mapa indexado pela extensão.
 func PegarRegras() map[string]Regra {
 	regrasMap := make(map[string]Regra)
@@ -33,4 +52,24 @@ func PegarRegras() map[string]Regra {
 		}
 	}
 	return regrasMap
+}
+
+// PegarPastasBackup retorna uma cópia das pastas cujos conteúdos serão salvos.
+func PegarPastasBackup() []string {
+	return append([]string(nil), foldersToBackup...)
+}
+
+// PegarCaminhoBackups retorna o diretório de backups sob o diretório de estado do usuário.
+func PegarCaminhoBackups(logger *slog.Logger) (string, error) {
+	stateHome := os.Getenv("XDG_STATE_HOME")
+	if stateHome == "" || !filepath.IsAbs(stateHome) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			err = fmt.Errorf("localizando o diretório do usuário: %w", err)
+			logger.Error("Erro ao localizar o diretório do usuário para os backups", "erro", err)
+			return "", err
+		}
+		stateHome = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(stateHome, diretorioBackups), nil
 }
