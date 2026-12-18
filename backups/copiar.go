@@ -32,7 +32,10 @@ func copiarDiretorio(origem, destino string, logger *slog.Logger) (erroFinal err
 			return fmt.Errorf("lendo informações de %s: %w", caminho, err)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("links simbólicos não são suportados: %s", caminho)
+			if err := copiarLinkSimbolico(caminho, caminhoDestino, logger); err != nil {
+				return err
+			}
+			return nil
 		}
 		if entrada.IsDir() {
 			if err := os.MkdirAll(caminhoDestino, info.Mode().Perm()); err != nil {
@@ -48,6 +51,26 @@ func copiarDiretorio(origem, destino string, logger *slog.Logger) (erroFinal err
 		}
 		return nil
 	})
+}
+
+// copiarLinkSimbolico recria o link sem percorrer ou copiar o caminho apontado.
+func copiarLinkSimbolico(origem, destino string, logger *slog.Logger) error {
+	alvo, err := os.Readlink(origem)
+	if err != nil {
+		err = fmt.Errorf("lendo o destino do link simbólico %s: %w", origem, err)
+		logger.Error("Erro ao ler link simbólico durante a cópia do backup", "origem", origem, "erro", err)
+		return err
+	}
+	if err := os.Symlink(alvo, destino); err != nil {
+		err = fmt.Errorf("recriando link simbólico %s em %s: %w", origem, destino, err)
+		logger.Error("Erro ao recriar link simbólico na preparação do backup", "origem", origem, "destino", destino, "erro", err)
+		return err
+	}
+	logger.Warn(
+		"Link simbólico incluído no backup sem copiar o conteúdo apontado; ele pode ficar quebrado após a restauração",
+		"origem", origem, "destino_no_backup", destino, "alvo", alvo,
+	)
+	return nil
 }
 
 // copiarArquivo copia um arquivo regular e aplica as permissões originais no destino.

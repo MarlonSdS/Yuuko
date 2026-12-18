@@ -1,4 +1,4 @@
-// Package backups prepara cópias das pastas configuradas para backup.
+// Package backups copia e compacta as pastas configuradas para backup.
 package backups
 
 import (
@@ -45,7 +45,7 @@ func copiarPastasParaDiretório(home, diretorioBackups string, pastas []string, 
 
 	for _, pasta := range pastas {
 		origem := filepath.Join(home, pasta)
-		info, err := os.Stat(origem)
+		info, err := os.Lstat(origem)
 		if err != nil {
 			if os.IsNotExist(err) {
 				logger.Debug("Pasta configurada para backup não encontrada; ignorando", "pasta", origem)
@@ -55,7 +55,7 @@ func copiarPastasParaDiretório(home, diretorioBackups string, pastas []string, 
 			logger.Error("Erro ao consultar pasta configurada para backup", "pasta", origem, "erro", err)
 			return limparPreparacao(destino, err, logger)
 		}
-		if !info.IsDir() {
+		if !info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
 			err := fmt.Errorf("origem de backup não é uma pasta: %s", origem)
 			logger.Error("Origem configurada para backup não é uma pasta", "pasta", origem, "erro", err)
 			return limparPreparacao(destino, err, logger)

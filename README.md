@@ -18,7 +18,7 @@ Na raiz do repositório, execute:
 go run .
 ```
 
-O programa cria o arquivo de log, identifica a pasta `Downloads` do usuário atual, classifica os arquivos conhecidos e os move para os destinos correspondentes. Para gerar um executável:
+O programa cria o arquivo de log, identifica a pasta `Downloads` do usuário atual, classifica os arquivos conhecidos, move-os para os destinos correspondentes e cria um backup ZIP das pastas configuradas. O backup é gerado a cada execução. Para gerar um executável:
 
 ```sh
 go build -o yuuko .
@@ -26,7 +26,7 @@ go build -o yuuko .
 
 Para executar e ver as mensagens do programa, abra um terminal na pasta onde o executável foi gerado e rode `./yuuko`. Não abra o executável com duplo clique: assim, o terminal não será aberto para exibir as mensagens.
 
-Arquivos com extensão não cadastrada, sem extensão ou que sejam diretórios são ignorados. Ao encontrar um erro durante a classificação ou movimentação, o programa registra a falha e encerra com código diferente de zero.
+Arquivos com extensão não cadastrada, sem extensão ou que sejam diretórios são ignorados. Ao encontrar um erro durante a classificação, movimentação ou backup, o programa registra a falha e encerra com código diferente de zero.
 
 ## Fluxo da aplicação
 
@@ -37,6 +37,7 @@ O ponto de entrada é `main.go`. A função `main` chama `run`, apresenta no ter
 3. Conta os arquivos por extensão para registrar um resumo inicial.
 4. Obtém as regras de extensão e pede ao módulo `organizer` que classifique os arquivos.
 5. Move os arquivos classificados e registra o resultado.
+6. Copia as pastas configuradas para uma preparação datada, cria um ZIP com compressão Deflate máxima e remove a preparação após concluir o arquivo.
 
 ## Módulo `organizer`
 
@@ -87,6 +88,10 @@ O pacote `logging`, no diretório `logging/`, cria o arquivo de log e configura 
 - `definirPasta` e `montarNomeArquivoLog` são auxiliares que determinam o diretório e o padrão do nome do arquivo.
 
 Por padrão, os logs ficam em `~/.local/state/yuuko/logs/`, com nomes como `yuuko-2026-12-08_14-30-00.log`. Se a variável de ambiente `XDG_STATE_HOME` estiver definida com um caminho absoluto, os logs ficam em `$XDG_STATE_HOME/yuuko/logs/`. Um valor relativo é ignorado e o caminho padrão é usado. Durante a execução, as mensagens também são exibidas no terminal.
+
+## Backups
+
+O pacote `backups/` copia as pastas configuradas no pacote `regras` para uma pasta de preparação chamada `backup-DD-MM-YYYY`, dentro de `~/.local/state/yuuko/backups/` ou de `$XDG_STATE_HOME/yuuko/backups/` quando `XDG_STATE_HOME` é absoluto. Em seguida, gera o arquivo `backup-DD-MM-YYYY.zip` no mesmo diretório usando Deflate no nível máximo de compressão. Pastas configuradas que não existam são ignoradas. Links simbólicos são preservados como links no ZIP; o conteúdo apontado não é copiado. Por isso, um link pode ficar quebrado após a restauração, especialmente se apontar para um caminho absoluto ou para algo que não esteja incluído no backup. O programa emite avisos no terminal e no arquivo de log para cada link encontrado. Tipos de arquivo especiais diferentes de links simbólicos causam erro. A pasta de preparação é removida depois que o ZIP é concluído com sucesso.
 
 ## Testes
 

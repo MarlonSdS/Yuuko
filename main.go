@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MarlonSdS/Yuuko/backups"
 	"github.com/MarlonSdS/Yuuko/logging"
 	"github.com/MarlonSdS/Yuuko/organizer"
 	"github.com/MarlonSdS/Yuuko/regras"
@@ -76,7 +77,21 @@ func run() error {
 		logger.Error("Erro ao mover arquivos", "erro", err)
 		return fmt.Errorf("movendo arquivos: %w", err)
 	}
-	//logger.Info("Arquivos movidos com sucesso")
-	fmt.Println("Arquivos movidos com sucesso!")
+
+	diretorioPreparacao, err := backups.CopiarPastasParaBackup(logger)
+	if err != nil {
+		logger.Error("Erro ao copiar pastas para backup", "erro", err)
+		return fmt.Errorf("copiando pastas para backup: %w", err)
+	}
+	logger.Info("Pastas copiadas para preparação do backup", "diretorio", diretorioPreparacao)
+
+	caminhoZIP, err := backups.CompactarBackup(diretorioPreparacao, logger)
+	if err != nil {
+		logger.Error("Erro ao compactar o backup", "diretorio", diretorioPreparacao, "erro", err)
+		return fmt.Errorf("compactando backup: %w", err)
+	}
+	logger.Info("Backup concluído", "arquivo", caminhoZIP)
+
+	fmt.Println("Organização e backup concluídos com sucesso!")
 	return nil
 }

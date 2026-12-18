@@ -17,4 +17,4 @@ Passo a passo do que devemos fazer agora, o agente de IA pode sugerir alteraçõ
 #### Módulo de backups
 - [ok] Criar o módulo de backups com arquivos separando cada tipo de função
 - [ok] Criar função que copia todas as pastas listadas nas regras para uma pasta temporária em `regras.PegarCaminhoBackups()/backup-dd-MM-YYYY`
-- [] Comprimir esta pasta em um zip, com a máxima compressão possível
+- [ok] Comprimir esta pasta em um zip, com a máxima compressão possível
