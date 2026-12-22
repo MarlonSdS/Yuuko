@@ -269,3 +269,82 @@ func TestCompactarBackupPreservaLinkSimbolico(t *testing.T) {
 		t.Errorf("o aviso sobre o link no ZIP não foi registrado: %q", saida.String())
 	}
 }
+
+// TestTamanhoPastaContaArquivosELinks verifica a soma dos arquivos sem seguir links simbólicos.
+func TestTamanhoPastaContaArquivosELinks(t *testing.T) {
+	diretorio := t.TempDir()
+	conteudo := []byte("conteúdo local")
+	if err := os.WriteFile(filepath.Join(diretorio, "local.txt"), conteudo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	alvo := filepath.Join(t.TempDir(), "destino-externo.txt")
+	if err := os.WriteFile(alvo, []byte("não deve ser contado"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(alvo, filepath.Join(diretorio, "atalho")); err != nil {
+		t.Fatalf("criando link simbólico de teste: %v", err)
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	got, err := TamanhoPasta(diretorio, logger)
+	if err != nil {
+		t.Fatalf("TamanhoPasta retornou erro: %v", err)
+	}
+	want := int64(len(conteudo) + len(alvo))
+	if got != want {
+		t.Errorf("tamanho = %d bytes, esperado %d", got, want)
+	}
+}
+
+// TestTamanhoTotalPastasIgnoraPastasAusentes verifica a soma de diretórios configurados presentes.
+func TestTamanhoTotalPastasIgnoraPastasAusentes(t *testing.T) {
+	home := t.TempDir()
+	conteudoA := []byte("arquivo A")
+	conteudoB := []byte("arquivo B com mais dados")
+	if err := os.MkdirAll(filepath.Join(home, "Imagens"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "Documentos"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "Imagens", "a.txt"), conteudoA, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "Documentos", "b.txt"), conteudoB, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := tamanhoTotalPastas(home, []string{"Imagens", "Documentos", "Ausente"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("tamanhoTotalPastas retornou erro: %v", err)
+	}
+	want := int64(len(conteudoA) + len(conteudoB))
+	if got != want {
+		t.Errorf("tamanho total = %d bytes, esperado %d", got, want)
+	}
+}
+
+// TestEspacoLivreConsultaFilesystem verifica a consulta de espaço disponível num diretório temporário.
+func TestEspacoLivreConsultaFilesystem(t *testing.T) {
+	diretorio := t.TempDir()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	got, err := EspacoLivre(diretorio, logger)
+	if err != nil {
+		t.Fatalf("EspacoLivre retornou erro: %v", err)
+	}
+	if got == 0 {
+		t.Error("a consulta retornou zero bytes livres")
+	}
+}
+
+// TestTemEspacoSuficiente verifica a margem de cinco GiB nos limites da comparação.
+func TestTemEspacoSuficiente(t *testing.T) {
+	tamanhoPastas := uint64(3 * 1024 * 1024 * 1024)
+	necessario := tamanhoPastas + margemLivreBackup
+	if temEspacoSuficiente(tamanhoPastas, necessario-1) {
+		t.Error("deveria cancelar quando falta um byte para atingir a margem")
+	}
+	if !temEspacoSuficiente(tamanhoPastas, necessario) {
+		t.Error("deveria permitir quando há exatamente os dados mais cinco GiB livres")
+	}
+}

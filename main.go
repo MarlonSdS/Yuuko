@@ -78,6 +78,16 @@ func run() error {
 		return fmt.Errorf("movendo arquivos: %w", err)
 	}
 
+	espacoSuficiente, err := backups.VerificarEspacoParaBackup(logger)
+	if err != nil {
+		logger.Error("Erro ao verificar o espaço disponível para backup", "erro", err)
+		return fmt.Errorf("verificando espaço para backup: %w", err)
+	}
+	if !espacoSuficiente {
+		fmt.Println("Backup cancelado por falta de espaço livre. A organização dos arquivos foi concluída.")
+		return nil
+	}
+
 	diretorioPreparacao, err := backups.CopiarPastasParaBackup(logger)
 	if err != nil {
 		logger.Error("Erro ao copiar pastas para backup", "erro", err)
