@@ -88,16 +88,9 @@ func run() error {
 		return nil
 	}
 
-	diretorioPreparacao, err := backups.CopiarPastasParaBackup(logger)
+	caminhoZIP, err := backups.CompactarBackup(logger)
 	if err != nil {
-		logger.Error("Erro ao copiar pastas para backup", "erro", err)
-		return fmt.Errorf("copiando pastas para backup: %w", err)
-	}
-	logger.Info("Pastas copiadas para preparação do backup", "diretorio", diretorioPreparacao)
-
-	caminhoZIP, err := backups.CompactarBackup(diretorioPreparacao, logger)
-	if err != nil {
-		logger.Error("Erro ao compactar o backup", "diretorio", diretorioPreparacao, "erro", err)
+		logger.Error("Erro ao compactar o backup", "erro", err)
 		return fmt.Errorf("compactando backup: %w", err)
 	}
 	logger.Info("Backup concluído", "arquivo", caminhoZIP)

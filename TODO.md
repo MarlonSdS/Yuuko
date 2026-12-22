@@ -20,4 +20,9 @@ Passo a passo do que devemos fazer agora, o agente de IA pode sugerir alteraçõ
 - [ok] Comprimir esta pasta em um zip, com a máxima compressão possível
 - [ok] Criar funções que checam o tamanho total das pastas a serem salvas no backup e a quantidade de espaço livre no disco.
 - [ok] Cancelar backup: se o espaço livre no disco não for pelo menos 5GB superior ao tamanho total das pastas a serem salvas, o backup não será feito. O programa deve avisar ao usuário, por mensagem no terminal e por logs, que o backup não pode ser feito por falta de espaço. Isso não é erro e o programa não deve fechar por isso, é apenas o cancelamento de uma de suas funções, o programa ainda vai encerrar com status de sucesso.
-- [] Realizar backup: Se houver espaço, o bakcup deve ser feito. Vamos modificar as funções feitas anteriormente e agora não mais copiar tudo para uma pasta temporária primeiro. Vamos compactar direto em um zip com mesmo nome que já é usado agora com nível de compressão 8 (ou o que tiver disponível que seja imediatamente um nível abaixo da máxima compressão). Garanta requisitos feitos anteriormente, como a preservação de links simbólicos, continuem funcionando.
+- [ok] Realizar backup: Se houver espaço, o backup é compactado diretamente em um ZIP com nível 8 de compressão, sem criar pasta temporária. A preservação de links simbólicos foi mantida.
+
+
+## Coisas pra lembrar amanhã
+- fazer o backup só uma vez por semana e deletar o anterior
+- analisar a situação dos logs, talvez seja melhor diminuir a parede de texto, especialmente no backup que cita cada arquivo indivualmente em uma linha. Mas isso ainda tem que ser decidido.

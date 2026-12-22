@@ -9,23 +9,39 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/MarlonSdS/Yuuko/regras"
 )
 
-// CompactarBackup cria um arquivo ZIP com a maior compressão Deflate disponível.
-func CompactarBackup(diretorioPreparacao string, logger *slog.Logger) (string, error) {
-	info, err := os.Stat(diretorioPreparacao)
+const nivelCompressaoZIP = flate.BestCompression - 1
+
+// CompactarBackup compacta diretamente as pastas configuradas num ZIP datado.
+func CompactarBackup(logger *slog.Logger) (string, error) {
+	home, err := os.UserHomeDir()
 	if err != nil {
-		err = fmt.Errorf("consultando pasta preparada %s: %w", diretorioPreparacao, err)
-		logger.Error("Erro ao consultar a pasta preparada para compactação", "diretorio", diretorioPreparacao, "erro", err)
+		err = fmt.Errorf("localizando o diretório do usuário: %w", err)
+		logger.Error("Erro ao localizar o diretório do usuário para o backup", "erro", err)
 		return "", err
 	}
-	if !info.IsDir() {
-		err := fmt.Errorf("o caminho preparado para compactação não é uma pasta: %s", diretorioPreparacao)
-		logger.Error("Caminho preparado para compactação não é uma pasta", "diretorio", diretorioPreparacao, "erro", err)
+	diretorioBackups, err := regras.PegarCaminhoBackups(logger)
+	if err != nil {
+		err = fmt.Errorf("localizando o diretório de backups: %w", err)
+		logger.Error("Erro ao localizar o destino do backup", "erro", err)
+		return "", err
+	}
+	return compactarPastasDireto(home, diretorioBackups, regras.PegarPastasBackup(), time.Now(), logger)
+}
+
+// compactarPastasDireto grava as pastas de origem diretamente no ZIP, sem criar cópia intermediária.
+func compactarPastasDireto(home, diretorioBackups string, pastas []string, agora time.Time, logger *slog.Logger) (string, error) {
+	if err := os.MkdirAll(diretorioBackups, 0o755); err != nil {
+		err = fmt.Errorf("criando diretório de backups %s: %w", diretorioBackups, err)
+		logger.Error("Erro ao criar o diretório de backups", "diretorio", diretorioBackups, "erro", err)
 		return "", err
 	}
 
-	caminhoZIP := diretorioPreparacao + ".zip"
+	caminhoZIP := filepath.Join(diretorioBackups, "backup-"+agora.Format("02-01-2006")+".zip")
 	arquivoZIP, err := os.OpenFile(caminhoZIP, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		err = fmt.Errorf("criando arquivo ZIP %s: %w", caminhoZIP, err)
@@ -35,12 +51,34 @@ func CompactarBackup(diretorioPreparacao string, logger *slog.Logger) (string, e
 
 	compactador := zip.NewWriter(arquivoZIP)
 	compactador.RegisterCompressor(zip.Deflate, func(destino io.Writer) (io.WriteCloser, error) {
-		return flate.NewWriter(destino, flate.BestCompression)
+		return flate.NewWriter(destino, nivelCompressaoZIP)
 	})
 
-	if err := adicionarPastaAoZIP(compactador, diretorioPreparacao, logger); err != nil {
-		return "", abortarCompactacao(caminhoZIP, arquivoZIP, compactador, err, logger)
+	for _, pasta := range pastas {
+		origem := filepath.Join(home, pasta)
+		info, err := os.Lstat(origem)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				logger.Debug("Pasta configurada para backup não encontrada; ignorando", "pasta", origem)
+				continue
+			}
+			err = fmt.Errorf("consultando pasta configurada %s: %w", origem, err)
+			logger.Error("Erro ao consultar pasta configurada para backup", "pasta", origem, "erro", err)
+			return "", abortarCompactacao(caminhoZIP, arquivoZIP, compactador, err, logger)
+		}
+		if !info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+			err := fmt.Errorf("origem de backup não é uma pasta ou link simbólico: %s", origem)
+			logger.Error("Origem configurada para backup não é uma pasta", "pasta", origem, "erro", err)
+			return "", abortarCompactacao(caminhoZIP, arquivoZIP, compactador, err, logger)
+		}
+		if err := adicionarPastaAoZIP(compactador, origem, pasta, logger); err != nil {
+			err = fmt.Errorf("compactando pasta %s: %w", origem, err)
+			logger.Error("Erro ao compactar pasta configurada para backup", "pasta", origem, "erro", err)
+			return "", abortarCompactacao(caminhoZIP, arquivoZIP, compactador, err, logger)
+		}
+		logger.Info("Pasta adicionada diretamente ao backup ZIP", "origem", origem, "entrada_zip", pasta)
 	}
+
 	if err := compactador.Close(); err != nil {
 		err = fmt.Errorf("finalizando arquivo ZIP %s: %w", caminhoZIP, err)
 		logger.Error("Erro ao finalizar o arquivo ZIP do backup", "arquivo", caminhoZIP, "erro", err)
@@ -57,68 +95,32 @@ func CompactarBackup(diretorioPreparacao string, logger *slog.Logger) (string, e
 		return "", removerZIPParcial(caminhoZIP, err, logger)
 	}
 
-	logger.Info("Arquivo ZIP criado com compressão máxima", "arquivo", caminhoZIP)
-	if err := os.RemoveAll(diretorioPreparacao); err != nil {
-		err = fmt.Errorf("removendo pasta temporária %s: %w", diretorioPreparacao, err)
-		logger.Error("Erro ao remover a pasta temporária após criar o ZIP", "diretorio", diretorioPreparacao, "erro", err)
-		return caminhoZIP, err
-	}
-	logger.Info("Pasta temporária de backup removida", "diretorio", diretorioPreparacao)
+	logger.Info("Backup ZIP criado diretamente a partir das pastas de origem", "arquivo", caminhoZIP, "nivel_compressao", nivelCompressaoZIP)
 	return caminhoZIP, nil
 }
 
-// adicionarPastaAoZIP percorre a pasta preparada e adiciona seus arquivos e diretórios ao ZIP.
-func adicionarPastaAoZIP(compactador *zip.Writer, raiz string, logger *slog.Logger) error {
+// adicionarPastaAoZIP percorre uma pasta original e adiciona seus itens com o nome configurado.
+func adicionarPastaAoZIP(compactador *zip.Writer, raiz, nomeRaizZIP string, logger *slog.Logger) error {
 	err := filepath.WalkDir(raiz, func(caminho string, entrada os.DirEntry, erroCaminhada error) error {
 		if erroCaminhada != nil {
 			return fmt.Errorf("percorrendo %s: %w", caminho, erroCaminhada)
 		}
-		if caminho == raiz {
-			info, err := entrada.Info()
-			if err != nil {
-				return fmt.Errorf("lendo informações da pasta preparada %s: %w", caminho, err)
-			}
-			if info.Mode()&os.ModeSymlink == 0 {
-				return nil
-			}
-		}
 
-		nomeZIP := filepath.Base(raiz)
+		nomeZIP := filepath.ToSlash(nomeRaizZIP)
 		if caminho != raiz {
 			relativo, err := filepath.Rel(raiz, caminho)
 			if err != nil {
 				return fmt.Errorf("calculando caminho relativo de %s: %w", caminho, err)
 			}
-			nomeZIP = filepath.ToSlash(relativo)
+			nomeZIP = filepath.ToSlash(filepath.Join(nomeRaizZIP, relativo))
 		}
+
 		info, err := entrada.Info()
 		if err != nil {
 			return fmt.Errorf("lendo informações de %s: %w", caminho, err)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			alvo, err := os.Readlink(caminho)
-			if err != nil {
-				return fmt.Errorf("lendo o destino do link simbólico %s: %w", caminho, err)
-			}
-			cabecalho, err := zip.FileInfoHeader(info)
-			if err != nil {
-				return fmt.Errorf("criando cabeçalho ZIP para link simbólico %s: %w", caminho, err)
-			}
-			cabecalho.Name = nomeZIP
-			cabecalho.Method = zip.Store
-			cabecalho.SetMode(info.Mode())
-			escritor, err := compactador.CreateHeader(cabecalho)
-			if err != nil {
-				return fmt.Errorf("criando entrada ZIP para link simbólico %s: %w", caminho, err)
-			}
-			if _, err := io.WriteString(escritor, alvo); err != nil {
-				return fmt.Errorf("gravando destino do link simbólico %s no ZIP: %w", caminho, err)
-			}
-			logger.Warn(
-				"Link simbólico armazenado no ZIP sem copiar o conteúdo apontado; ele pode ficar quebrado após a restauração",
-				"caminho_no_zip", cabecalho.Name, "alvo", alvo,
-			)
-			return nil
+			return adicionarLinkAoZIP(compactador, caminho, nomeZIP, info, logger)
 		}
 		if !entrada.IsDir() && !info.Mode().IsRegular() {
 			return fmt.Errorf("tipo de arquivo não suportado no backup: %s", caminho)
@@ -135,7 +137,6 @@ func adicionarPastaAoZIP(compactador *zip.Writer, raiz string, logger *slog.Logg
 		} else {
 			cabecalho.Method = zip.Deflate
 		}
-
 		escritor, err := compactador.CreateHeader(cabecalho)
 		if err != nil {
 			return fmt.Errorf("criando entrada ZIP para %s: %w", caminho, err)
@@ -162,10 +163,37 @@ func adicionarPastaAoZIP(compactador *zip.Writer, raiz string, logger *slog.Logg
 		return nil
 	})
 	if err != nil {
-		err = fmt.Errorf("adicionando conteúdo da pasta %s ao ZIP: %w", raiz, err)
-		logger.Error("Erro ao adicionar conteúdo ao arquivo ZIP", "diretorio", raiz, "erro", err)
+		err = fmt.Errorf("adicionando conteúdo de %s ao ZIP: %w", raiz, err)
+		logger.Error("Erro ao adicionar conteúdo ao arquivo ZIP", "origem", raiz, "erro", err)
 	}
 	return err
+}
+
+// adicionarLinkAoZIP grava o destino literal de um link como entrada ZIP do tipo link simbólico.
+func adicionarLinkAoZIP(compactador *zip.Writer, caminho, nomeZIP string, info os.FileInfo, logger *slog.Logger) error {
+	alvo, err := os.Readlink(caminho)
+	if err != nil {
+		return fmt.Errorf("lendo destino do link simbólico %s: %w", caminho, err)
+	}
+	cabecalho, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return fmt.Errorf("criando cabeçalho ZIP para link simbólico %s: %w", caminho, err)
+	}
+	cabecalho.Name = nomeZIP
+	cabecalho.Method = zip.Store
+	cabecalho.SetMode(info.Mode())
+	escritor, err := compactador.CreateHeader(cabecalho)
+	if err != nil {
+		return fmt.Errorf("criando entrada ZIP para link simbólico %s: %w", caminho, err)
+	}
+	if _, err := io.WriteString(escritor, alvo); err != nil {
+		return fmt.Errorf("gravando destino do link simbólico %s no ZIP: %w", caminho, err)
+	}
+	logger.Warn(
+		"Link simbólico armazenado no ZIP sem copiar o conteúdo apontado; ele pode ficar quebrado após a restauração",
+		"caminho_no_zip", cabecalho.Name, "alvo", alvo,
+	)
+	return nil
 }
 
 // abortarCompactacao fecha recursos abertos e remove o ZIP parcial após uma falha.

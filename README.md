@@ -37,7 +37,7 @@ O ponto de entrada é `main.go`. A função `main` chama `run`, apresenta no ter
 3. Conta os arquivos por extensão para registrar um resumo inicial.
 4. Obtém as regras de extensão e pede ao módulo `organizer` que classifique os arquivos.
 5. Move os arquivos classificados e registra o resultado.
-6. Copia as pastas configuradas para uma preparação datada, cria um ZIP com compressão Deflate máxima e remove a preparação após concluir o arquivo.
+6. Compacta diretamente as pastas configuradas em um ZIP datado com Deflate nível 8.
 
 ## Módulo `organizer`
 
@@ -91,7 +91,7 @@ Por padrão, os logs ficam em `~/.local/state/yuuko/logs/`, com nomes como `yuuk
 
 ## Backups
 
-O pacote `backups/` copia as pastas configuradas no pacote `regras` para uma pasta de preparação chamada `backup-DD-MM-YYYY`, dentro de `~/.local/state/yuuko/backups/` ou de `$XDG_STATE_HOME/yuuko/backups/` quando `XDG_STATE_HOME` é absoluto. Em seguida, gera o arquivo `backup-DD-MM-YYYY.zip` no mesmo diretório usando Deflate no nível máximo de compressão. Pastas configuradas que não existam são ignoradas. Links simbólicos são preservados como links no ZIP; o conteúdo apontado não é copiado. Por isso, um link pode ficar quebrado após a restauração, especialmente se apontar para um caminho absoluto ou para algo que não esteja incluído no backup. O programa emite avisos no terminal e no arquivo de log para cada link encontrado. Tipos de arquivo especiais diferentes de links simbólicos causam erro. A pasta de preparação é removida depois que o ZIP é concluído com sucesso.
+O pacote `backups/` compacta diretamente as pastas configuradas no pacote `regras` em `backup-DD-MM-YYYY.zip`, dentro de `~/.local/state/yuuko/backups/` ou de `$XDG_STATE_HOME/yuuko/backups/` quando `XDG_STATE_HOME` é absoluto. Arquivos regulares usam Deflate nível 8; links simbólicos são preservados como links e armazenam apenas o destino literal, sem copiar o conteúdo apontado. Um link pode ficar quebrado após a restauração, especialmente se apontar para um caminho absoluto ou para algo que não esteja incluído no backup. O programa emite avisos no terminal e no arquivo de log para cada link encontrado. Pastas configuradas que não existam são ignoradas; tipos de arquivo especiais diferentes de links simbólicos causam erro.
 
 ## Testes
 
