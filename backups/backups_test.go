@@ -231,6 +231,65 @@ func TestTemEspacoSuficiente(t *testing.T) {
 	}
 }
 
+// TestEncontrarBackupExistente trata a ausência do diretório como ausência normal de backup.
+func TestEncontrarBackupExistenteSemDiretorio(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+
+	nome, encontrado, err := EncontrarBackupExistente(loggerSilencioso())
+	if err != nil {
+		t.Fatalf("EncontrarBackupExistente retornou erro: %v", err)
+	}
+	if encontrado || nome != "" {
+		t.Errorf("resultado = (%q, %v), esperado backup ausente", nome, encontrado)
+	}
+}
+
+// TestEncontrarBackupExistenteDiretorioVazio trata um diretório de backups sem ZIP como ausência normal.
+func TestEncontrarBackupExistenteDiretorioVazio(t *testing.T) {
+	stateHome := t.TempDir()
+	diretorio := filepath.Join(stateHome, "yuuko", "backups")
+	if err := os.MkdirAll(diretorio, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", stateHome)
+
+	nome, encontrado, err := EncontrarBackupExistente(loggerSilencioso())
+	if err != nil {
+		t.Fatalf("EncontrarBackupExistente retornou erro: %v", err)
+	}
+	if encontrado || nome != "" {
+		t.Errorf("resultado = (%q, %v), esperado backup ausente", nome, encontrado)
+	}
+}
+
+// TestEncontrarBackupExistenteIgnoraOutrosArquivos retorna somente ZIPs com prefixo de backup.
+func TestEncontrarBackupExistenteIgnoraOutrosArquivos(t *testing.T) {
+	stateHome := t.TempDir()
+	diretorio := filepath.Join(stateHome, "yuuko", "backups")
+	if err := os.MkdirAll(filepath.Join(diretorio, "backup-pasta.zip"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for nome, conteudo := range map[string]string{
+		"anotacoes.zip":         "ignorar",
+		"backup-antigo.txt":     "ignorar",
+		"backup-22-12-2026.zip": "backup",
+	} {
+		if err := os.WriteFile(filepath.Join(diretorio, nome), []byte(conteudo), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("XDG_STATE_HOME", stateHome)
+
+	nome, encontrado, err := EncontrarBackupExistente(loggerSilencioso())
+	if err != nil {
+		t.Fatalf("EncontrarBackupExistente retornou erro: %v", err)
+	}
+	if !encontrado || nome != "backup-22-12-2026.zip" {
+		t.Errorf("resultado = (%q, %v), esperado ZIP de backup", nome, encontrado)
+	}
+}
+
 // loggerSilencioso cria logger de teste sem saída.
 func loggerSilencioso() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))

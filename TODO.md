@@ -1,28 +1,12 @@
 # O que fazer a seguir
 
 ## O que já temos até agora
-O programa é capaz de olhar a pasta de downloads, contar quantos arquivos por extensão há,
-classificar para onde cada um deve ser movido baseado em um array de regras, decidir renomear
-quando necessário, e então mover cada arquivo para a pasta designada nas regras. O programa 
-também gera arquivos de logs a cada execução.
+O programa é capaz de olhar a pasta de downloads, contar quantos arquivos por extensão há, classificar para onde cada um deve ser movido baseado em um array de regras, decidir renomear quando necessário, e então mover cada arquivo para a pasta designada nas regras. Após mover os arquivos para suas pastas, o prgrama faz um backup delas para um arquivo zip de nome backup-dd-MM-YYYY na pasta ./local/state/yuuko/backups. É feita um checagem antes se o dispositivo possui armazenamento livre suficiente para todas as pastas a serem salvas + 5GiB de margem. Caso não haja esse espaço, a parte de backup é pulada e isso não é considerado uma falha. O programa também gera arquivos de logs a cada execução na pasta ./local/state/yuuko/logs.
 
 ## O que deve ser feito agora
-A ideia agora é implementar um sistema de backups no programa. A função de backups irá cobrir as pastas para onde o programa atualmente move arquivos, que são basicamente as pastas padrão de mídia do linux (imagens, vídeos, etc) mais as pastas de Programas e comprimidos. A lista completa de pastas ficará em uma struct no arquivo de regras. Como os backups terão um módulo dedicado, talvez seja interessante separar as regras do módulo organizer e deixá-las em um módulo proprio usado por todo o programa. Os backups serão compressões das pastas em formato zip, usando a máxima compressão possível. Para evitar lentidão a cada execução do programa, os backups não serão feitos em toda execução, mas sim uma vez por semana. Uma vez na primeira execução e então uma checagem de data a cada execução, realizando backups novamente apenas quando houver passado uma semana. Essa função poderá ser desativada, quando chegarmos na parte de fazer o programa aceitar comandos via terminal.
+Agora que o programa está executando backups, é hora de configurar sua frequência. A funcionalidade de backup demora de uns 2 a 5 minutos (considerando uns ~5GiB de arquivos e um computador intermediário) por causa da compactação e não é legal que isso aconteça todas as vezes, principalmente quando o programa estiver executando sozinho ao ligar o PC. Por isso, é preciso criar regras para gerir quando o backup acontece. A ideia agora é que antes de executar a checagem de espaço o programa cheque se, em sua pasta de backups, já há um arquivo zip com nome de backup. Caso exista esse arquivo, o programa deve checar sua data em seu nome que deve estar no formato dd-MM-YYYY e então comparar esta data com a data atual do computador. Caso a diferença entre a data do arquivo e a data atual seja inferior a 7 dias(uma semana), o programa não deve fazer o bcakup. Caso a diferença seja maior que 7 dias ou caso não haja nenhum arquivo na pasta de backup (ou nem exista pasta de backup) o programa realiza o backup.
 
-Passo a passo do que devemos fazer agora, o agente de IA pode sugerir alterações se achar que estas não são as melhores abordagens:
-#### Módulo de regras
-- [ok] remover o regras.go do módulo organizer e colocar num novo módulo de regras que atenderá todo o programa (dê sua opinião sobre isso)
-- [ok] Adicionar as regras referentes aos backups
-- [ok] Atualizar o restante do programa par utilizar as regras vindas do módulo regras, não mais do módulo organizer
 #### Módulo de backups
-- [ok] Criar o módulo de backups com arquivos separando cada tipo de função
-- [ok] Criar função que copia todas as pastas listadas nas regras para uma pasta temporária em `regras.PegarCaminhoBackups()/backup-dd-MM-YYYY`
-- [ok] Comprimir esta pasta em um zip, com a máxima compressão possível
-- [ok] Criar funções que checam o tamanho total das pastas a serem salvas no backup e a quantidade de espaço livre no disco.
-- [ok] Cancelar backup: se o espaço livre no disco não for pelo menos 5GB superior ao tamanho total das pastas a serem salvas, o backup não será feito. O programa deve avisar ao usuário, por mensagem no terminal e por logs, que o backup não pode ser feito por falta de espaço. Isso não é erro e o programa não deve fechar por isso, é apenas o cancelamento de uma de suas funções, o programa ainda vai encerrar com status de sucesso.
-- [ok] Realizar backup: Se houver espaço, o backup é compactado diretamente em um ZIP com nível 8 de compressão, sem criar pasta temporária. A preservação de links simbólicos foi mantida.
-
-
-## Coisas pra lembrar amanhã
-- fazer o backup só uma vez por semana e deletar o anterior
-- analisar a situação dos logs, talvez seja melhor diminuir a parede de texto, especialmente no backup que cita cada arquivo indivualmente em uma linha. Mas isso ainda tem que ser decidido.
+- [] Criar funções que checam se já há uma pasta de backups em ./local/state/yuuko e se há um arquivo zip dentro dela. Se houver esse arquivo, retornar seu nome. Se não houver pasta de backup ou ela estiver vazia, prosseguir com o bacukp normalmente.
+- [] Função capaz de extrair a data do nome do arquivo e comparar com a data atual do computador. Se a diferença entre as datas for maior do que 7 dias *positivos* (apenas se o computador estiver no futuro em realão ao arquivo), realizar o backup normalmente. Se não for, pular a parte de backup, isso não deve ser tratado como erro, ignorar o backup se já houver um com menos de 7 dias de idade faz parte do fluxo normal do programa. Logs e mensagens no terminal devem ser deixados para informar de forma clara por quê o backup não aconteceu.
+- [] Após gerar com sucesso um novo arquivo de backup, apagar o arquivo anterior. Ignorar essa parte caso não haja um arquivo anterior, ou seja, caso o backup da execução atual seja o primeiro.
