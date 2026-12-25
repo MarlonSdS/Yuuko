@@ -290,6 +290,38 @@ func TestEncontrarBackupExistenteIgnoraOutrosArquivos(t *testing.T) {
 	}
 }
 
+// TestBackupPodeSerExecutadoAvaliaSeteDias testa o limite de sete dias e datas futuras.
+func TestBackupPodeSerExecutadoAvaliaSeteDias(t *testing.T) {
+	agora := time.Date(2026, time.December, 25, 16, 0, 0, 0, time.Local)
+	testes := []struct {
+		nome string
+		quer bool
+	}{
+		{nome: "backup-18-12-2026.zip", quer: false}, // exatamente sete dias
+		{nome: "backup-17-12-2026.zip", quer: true},  // oito dias
+		{nome: "backup-26-12-2026.zip", quer: false}, // data futura
+	}
+	for _, teste := range testes {
+		t.Run(teste.nome, func(t *testing.T) {
+			got, err := BackupPodeSerExecutado(teste.nome, agora, loggerSilencioso())
+			if err != nil {
+				t.Fatalf("BackupPodeSerExecutado retornou erro: %v", err)
+			}
+			if got != teste.quer {
+				t.Errorf("resultado = %v, esperado %v", got, teste.quer)
+			}
+		})
+	}
+}
+
+// TestBackupPodeSerExecutadoRejeitaNomeInvalido verifica que a data precisa seguir o padrão do ZIP.
+func TestBackupPodeSerExecutadoRejeitaNomeInvalido(t *testing.T) {
+	_, err := BackupPodeSerExecutado("backup-data-invalida.zip", time.Now(), loggerSilencioso())
+	if err == nil {
+		t.Fatal("esperava erro para nome de backup sem data válida")
+	}
+}
+
 // loggerSilencioso cria logger de teste sem saída.
 func loggerSilencioso() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))

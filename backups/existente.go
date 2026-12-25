@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/MarlonSdS/Yuuko/regras"
 )
@@ -38,4 +39,26 @@ func EncontrarBackupExistente(logger *slog.Logger) (string, bool, error) {
 
 	logger.Info("Nenhum arquivo ZIP de backup encontrado")
 	return "", false, nil
+}
+
+// BackupPodeSerExecutado informa se a data do backup anterior está há mais de sete dias.
+func BackupPodeSerExecutado(nome string, agora time.Time, logger *slog.Logger) (bool, error) {
+	const formatoNome = "backup-02-01-2006.zip"
+	dataBackup, err := time.Parse(formatoNome, nome)
+	if err != nil {
+		err = fmt.Errorf("lendo a data do nome do backup %q: %w", nome, err)
+		logger.Error("Nome de backup inválido", "arquivo", nome, "erro", err)
+		return false, err
+	}
+
+	dataAtual := time.Date(agora.Year(), agora.Month(), agora.Day(), 0, 0, 0, 0, time.UTC)
+	dataBackup = time.Date(dataBackup.Year(), dataBackup.Month(), dataBackup.Day(), 0, 0, 0, 0, time.UTC)
+	diasDesdeBackup := int(dataAtual.Sub(dataBackup).Hours() / 24)
+	if diasDesdeBackup <= 7 {
+		logger.Info("Backup ignorado; o backup anterior tem sete dias ou menos", "arquivo", nome, "idade_dias", diasDesdeBackup)
+		return false, nil
+	}
+
+	logger.Info("Backup anterior tem mais de sete dias; novo backup será realizado", "arquivo", nome, "idade_dias", diasDesdeBackup)
+	return true, nil
 }
