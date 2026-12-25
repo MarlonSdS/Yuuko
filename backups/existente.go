@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -61,4 +62,34 @@ func BackupPodeSerExecutado(nome string, agora time.Time, logger *slog.Logger) (
 
 	logger.Info("Backup anterior tem mais de sete dias; novo backup será realizado", "arquivo", nome, "idade_dias", diasDesdeBackup)
 	return true, nil
+}
+
+// RemoverBackupAnterior apaga o ZIP anterior depois que o novo backup foi criado.
+func RemoverBackupAnterior(nomeAnterior, caminhoZIPNovo string, logger *slog.Logger) error {
+	if nomeAnterior == "" {
+		logger.Debug("Nenhum backup anterior para remover")
+		return nil
+	}
+
+	diretorio, err := regras.PegarCaminhoBackups(logger)
+	if err != nil {
+		return fmt.Errorf("localizando o diretório de backups para remover o anterior: %w", err)
+	}
+	caminhoAnterior := filepath.Join(diretorio, nomeAnterior)
+	if filepath.Clean(caminhoAnterior) == filepath.Clean(caminhoZIPNovo) {
+		logger.Warn("Backup anterior e novo apontam para o mesmo arquivo; remoção ignorada", "arquivo", caminhoAnterior)
+		return nil
+	}
+	if err := os.Remove(caminhoAnterior); err != nil {
+		if os.IsNotExist(err) {
+			logger.Info("Backup anterior já não existe; nenhuma remoção necessária", "arquivo", caminhoAnterior)
+			return nil
+		}
+		err = fmt.Errorf("removendo backup anterior %s: %w", caminhoAnterior, err)
+		logger.Error("Erro ao remover backup anterior após criar o novo", "arquivo", caminhoAnterior, "backup_novo", caminhoZIPNovo, "erro", err)
+		return err
+	}
+
+	logger.Info("Backup anterior removido após a criação do novo", "arquivo_anterior", caminhoAnterior, "backup_novo", caminhoZIPNovo)
+	return nil
 }

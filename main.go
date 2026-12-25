@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/MarlonSdS/Yuuko/backups"
 	"github.com/MarlonSdS/Yuuko/logging"
@@ -78,6 +79,22 @@ func run() error {
 		return fmt.Errorf("movendo arquivos: %w", err)
 	}
 
+	nomeBackupAnterior, backupAnteriorExiste, err := backups.EncontrarBackupExistente(logger)
+	if err != nil {
+		logger.Error("Erro ao procurar backup anterior", "erro", err)
+		return fmt.Errorf("procurando backup anterior: %w", err)
+	}
+	if backupAnteriorExiste {
+		podeFazerBackup, err := backups.BackupPodeSerExecutado(nomeBackupAnterior, time.Now(), logger)
+		if err != nil {
+			return fmt.Errorf("avaliando a data do backup anterior: %w", err)
+		}
+		if !podeFazerBackup {
+			fmt.Println("Backup ignorado: já existe um backup com até 7 dias de idade. A organização dos arquivos foi concluída.")
+			return nil
+		}
+	}
+
 	espacoSuficiente, err := backups.VerificarEspacoParaBackup(logger)
 	if err != nil {
 		logger.Error("Erro ao verificar o espaço disponível para backup", "erro", err)
@@ -94,6 +111,11 @@ func run() error {
 		return fmt.Errorf("compactando backup: %w", err)
 	}
 	logger.Info("Backup concluído", "arquivo", caminhoZIP)
+	if backupAnteriorExiste {
+		if err := backups.RemoverBackupAnterior(nomeBackupAnterior, caminhoZIP, logger); err != nil {
+			return fmt.Errorf("removendo backup anterior: %w", err)
+		}
+	}
 
 	fmt.Println("Organização e backup concluídos com sucesso!")
 	return nil

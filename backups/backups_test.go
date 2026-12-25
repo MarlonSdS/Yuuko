@@ -322,6 +322,45 @@ func TestBackupPodeSerExecutadoRejeitaNomeInvalido(t *testing.T) {
 	}
 }
 
+// TestRemoverBackupAnteriorApagaSomenteOAnterior verifica a limpeza após criar o novo ZIP.
+func TestRemoverBackupAnteriorApagaSomenteOAnterior(t *testing.T) {
+	stateHome := t.TempDir()
+	diretorio := filepath.Join(stateHome, "yuuko", "backups")
+	if err := os.MkdirAll(diretorio, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", stateHome)
+	antigo := filepath.Join(diretorio, "backup-01-12-2026.zip")
+	novo := filepath.Join(diretorio, "backup-25-12-2026.zip")
+	if err := os.WriteFile(antigo, []byte("antigo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(novo, []byte("novo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RemoverBackupAnterior(filepath.Base(antigo), novo, loggerSilencioso()); err != nil {
+		t.Fatalf("RemoverBackupAnterior retornou erro: %v", err)
+	}
+	if _, err := os.Stat(antigo); !os.IsNotExist(err) {
+		t.Errorf("backup anterior deveria ter sido removido; stat retornou %v", err)
+	}
+	conteudo, err := os.ReadFile(novo)
+	if err != nil {
+		t.Fatalf("backup novo deveria permanecer: %v", err)
+	}
+	if string(conteudo) != "novo" {
+		t.Errorf("conteúdo do backup novo = %q, esperado %q", conteudo, "novo")
+	}
+}
+
+// TestRemoverBackupAnteriorSemAnterior verifica que uma primeira execução não exige limpeza.
+func TestRemoverBackupAnteriorSemAnterior(t *testing.T) {
+	if err := RemoverBackupAnterior("", "", loggerSilencioso()); err != nil {
+		t.Fatalf("RemoverBackupAnterior sem backup anterior retornou erro: %v", err)
+	}
+}
+
 // loggerSilencioso cria logger de teste sem saída.
 func loggerSilencioso() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
